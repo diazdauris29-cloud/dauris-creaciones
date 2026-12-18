@@ -1424,3 +1424,33 @@ button {
   border-color: rgba(227, 195, 145, 0.42) !important;
   box-shadow: 0 0 0 1px rgba(227, 195, 145, 0.14), 0 8px 20px rgba(0, 0, 0, 0.28) !important;
 }
+
+/* Glassmorphism Inicio + Tarjetas + Sidebar */
+body,
+.main-content,
+.dashboard-shell {
+  background: radial-gradient(circle at 18% 12%, rgba(227, 195, 145, 0.22), transparent 42%),
+              radial-gradient(circle at 82% 24%, rgba(56, 120, 210, 0.22), transparent 48%),
+              linear-gradient(155deg, rgba(24, 31, 46, 0.92), rgba(10, 14, 22, 0.96)) !important;
+}
+
+.card,
+.stat-card,
+.kpi-card,
+.panel,
+.hero-banner,
+.welcome-card,
+[class*="card"] {
+  background: rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.sidebar {
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.14), rgba(20, 27, 40, 0.42)) !important;
+  backdrop-filter: blur(30px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(185%) !important;
+  border-right: 1px solid rgba(227, 195, 145, 0.36) !important;
+}
