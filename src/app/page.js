@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
@@ -399,7 +399,7 @@ export default function Home() {
         <div className="brand">
           <div className="brand-logo">
             <img
-              src="/logo.webp"
+              src="/logo-sneakers.png"
               alt="Dauris Creaciones"
               width={100}
               height={100}
@@ -476,7 +476,7 @@ export default function Home() {
             </div>
 
             <div className="profile">
-              <div className="profile-avatar">RD</div>
+              <div className="profile-avatar">DC</div>
               <div className="profile-info">
                 <strong>Administrador</strong>
                 <span>Acceso directo</span>
@@ -511,7 +511,7 @@ export default function Home() {
               <div className="banner-decoration">
                 <div className="banner-ring ring-one" />
                 <div className="banner-ring ring-two" />
-                <div className="banner-monogram">RD</div>
+                <div className="banner-logos" style={{ display: "flex", gap: "10px", alignItems: "center" }}><img src="/logo-sneakers.png" alt="Dauris Sneakers" style={{ width: "54px", height: "54px", objectFit: "contain", borderRadius: "12px" }} /><img src="/logo-tufting.png" alt="Dauris Tufting" style={{ width: "54px", height: "54px", objectFit: "contain", borderRadius: "12px" }} /></div>
               </div>
             </section>
 
