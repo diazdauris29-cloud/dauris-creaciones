@@ -1517,3 +1517,49 @@ section {
   -webkit-backdrop-filter: blur(30px) saturate(175%) !important;
   border-right: 1px solid rgba(227, 195, 145, 0.36) !important;
 }
+
+/* === NEUTRALIZAR BOTONES, CAMPOS Y TINTES SOBRE A49B599 === */
+body::before {
+  filter: blur(34px) grayscale(100%) brightness(0.55) contrast(0.95) !important;
+  opacity: 0.22 !important;
+}
+
+.app-shell,
+.main-area,
+.dashboard-content {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+
+.stat-card,
+.panel,
+.card,
+.sidebar,
+.topbar,
+input,
+select,
+textarea,
+.nav-item.active {
+  background-color: rgba(18, 20, 24, 0.58) !important;
+  background-image: none !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+
+button,
+.primary-button,
+[role="button"] {
+  background: rgba(255, 255, 255, 0.10) !important;
+  background-image: none !important;
+  color: #f3f5f8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+}
+
+.stat-icon.blue,
+.stat-icon.orange,
+.stat-icon.purple,
+.stat-icon.green {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e5e9f0 !important;
+}
