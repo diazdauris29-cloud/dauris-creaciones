@@ -1454,30 +1454,30 @@ body,
   -webkit-backdrop-filter: blur(30px) saturate(185%) !important;
   border-right: 1px solid rgba(227, 195, 145, 0.36) !important;
 }
-/* === LIQUID GLASS UNIFICADO (FONDO DIFUMINADO + TONO IGUAL) === */
+/* === LIQUID GLASS RESTAURADO (MOSAICO DIFUMINADO + CRISTAL UNIFORME) === */
 html, body {
-  background-color: #070b12 !important;
+  background-color: #0b0f17 !important;
   background-image:
-    radial-gradient(circle at 18% 16%, rgba(227, 195, 145, 0.14), transparent 46%),
-    radial-gradient(circle at 84% 24%, rgba(92, 156, 255, 0.12), transparent 52%) !important;
+    radial-gradient(circle at 18% 15%, rgba(227, 195, 145, 0.22), transparent 46%),
+    radial-gradient(circle at 84% 22%, rgba(92, 156, 255, 0.18), transparent 50%) !important;
   background-attachment: fixed !important;
 }
 
 body::before {
   content: "";
   position: fixed;
-  inset: -160px;
+  inset: -80px;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.08;
+  opacity: 0.34;
   background-image:
     url("/logo-sneakers.png"),
     url("/logo-tufting.png");
-  background-size: 540px 540px, 540px 540px;
-  background-position: 0 0, 270px 270px;
+  background-size: 280px 280px, 280px 280px;
+  background-position: 0 0, 140px 140px;
   background-repeat: repeat, repeat;
-  filter: blur(96px) grayscale(75%) contrast(0.82);
-  transform: scale(1.25);
+  filter: blur(28px) saturate(110%) contrast(0.95);
+  transform: scale(1.12);
 }
 
 body > * {
@@ -1503,19 +1503,17 @@ section {
 .topbar,
 .header,
 [class*="card"],
-[class*="panel"],
-button[class*="btn"],
-a[class*="btn"] {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09), rgba(14, 20, 32, 0.34)) !important;
-  backdrop-filter: blur(26px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 28px rgba(0, 0, 0, 0.24) !important;
+[class*="panel"] {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.10), rgba(14, 20, 32, 0.24)) !important;
+  backdrop-filter: blur(24px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px rgba(0, 0, 0, 0.24) !important;
 }
 
 .sidebar {
-  background: linear-gradient(170deg, rgba(255, 255, 255, 0.10), rgba(12, 18, 30, 0.28)) !important;
-  backdrop-filter: blur(32px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(160%) !important;
-  border-right: 1px solid rgba(227, 195, 145, 0.34) !important;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.12), rgba(12, 18, 30, 0.24)) !important;
+  backdrop-filter: blur(30px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(175%) !important;
+  border-right: 1px solid rgba(227, 195, 145, 0.36) !important;
 }
