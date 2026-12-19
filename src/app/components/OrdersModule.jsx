@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -109,7 +109,7 @@ export default function OrdersModule({
         supabase
           .from("orders")
           .select("*")
-          .in("order_type", ORDER_TYPES)
+          .in("business", ["sneakers", "tufting"])
           .order("created_at", { ascending: false })
       ]);
 
@@ -152,7 +152,7 @@ export default function OrdersModule({
         order.customer_name ||
         "";
 
-      const orderType = normalizeOrderType(order.order_type);
+      const orderType = normalizeOrderType(order.business || order.order_type);
 
       const matchesStatus =
         statusFilter === "Todos" ||
@@ -332,7 +332,7 @@ export default function OrdersModule({
     }
 
     const oldStatus = order.status || "Recibido";
-    const safeType = normalizeOrderType(order.order_type);
+    const safeType = normalizeOrderType(order.business || order.order_type);
 
     if (oldStatus === newStatus) return null;
 
@@ -417,7 +417,7 @@ export default function OrdersModule({
     setMessage("");
     setUpdatingStatusId(order.id);
 
-    const safeType = normalizeOrderType(order.order_type);
+    const safeType = normalizeOrderType(order.business || order.order_type);
 
     try {
       await saveOrderStatus(order, newStatus);
@@ -523,7 +523,7 @@ export default function OrdersModule({
 
       const orderData = {
         customer_id: form.customer_id || null,
-        order_type: safeOrderType,
+        business: safeOrderType.toLowerCase(),
         description: form.description.trim(),
         width: form.width ? Number(form.width) : null,
         height: form.height ? Number(form.height) : null,
@@ -574,7 +574,7 @@ export default function OrdersModule({
 
     setForm({
       customer_id: order.customer_id || "",
-      order_type: normalizeOrderType(order.order_type),
+      order_type: normalizeOrderType(order.business || order.order_type),
       description: order.description || "",
       width: order.width ?? "",
       height: order.height ?? "",
@@ -628,7 +628,7 @@ export default function OrdersModule({
 
       const updatedData = {
         customer_id: form.customer_id || null,
-        order_type: safeOrderType,
+        business: safeOrderType.toLowerCase(),
         description: form.description.trim(),
         width: form.width ? Number(form.width) : null,
         height: form.height ? Number(form.height) : null,
@@ -644,7 +644,7 @@ export default function OrdersModule({
 
       const oldData = {
         customer_id: editingOrder.customer_id,
-        order_type: normalizeOrderType(editingOrder.order_type),
+        order_type: normalizeOrderType(editingOrder.business || editingOrder.order_type),
         description: editingOrder.description,
         width: editingOrder.width,
         height: editingOrder.height,
@@ -1194,7 +1194,7 @@ export default function OrdersModule({
                   customerNames[order.customer_id] ||
                   order.customer_name ||
                   "Cliente no disponible";
-                const orderType = normalizeOrderType(order.order_type);
+                const orderType = normalizeOrderType(order.business || order.order_type);
 
                 return (
                   <article className="order-row" key={order.id}>
@@ -1250,7 +1250,7 @@ export default function OrdersModule({
           <div style={{ ...modalStyle, maxWidth: "440px" }}>
             <h3 style={{ marginTop: 0 }}>Confirmar anulación</h3>
             <p style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-              ¿Deseas marcar como Cancelado este pedido de {normalizeOrderType(pendingStatusChange.order.order_type)}?
+              ¿Deseas marcar como Cancelado este pedido de {normalizeOrderType(pendingStatusChange.order.business || pendingStatusChange.order.order_type)}?
             </p>
             <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
               <button
@@ -1276,7 +1276,7 @@ export default function OrdersModule({
         <div style={overlayStyle}>
           <div style={modalStyle}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <h3 style={{ margin: 0 }}>Editar pedido de {normalizeOrderType(editingOrder.order_type)}</h3>
+              <h3 style={{ margin: 0 }}>Editar pedido de {normalizeOrderType(editingOrder.business || editingOrder.order_type)}</h3>
               <button
                 type="button"
                 style={{ ...modalButtonStyle, background: "#1e293b", color: "#fff" }}
@@ -1492,7 +1492,7 @@ export default function OrdersModule({
             </div>
 
             <p><strong>Cliente:</strong> {customerNames[viewingOrder.customer_id] || viewingOrder.customer_name || "No disponible"}</p>
-            <p><strong>Tipo:</strong> {normalizeOrderType(viewingOrder.order_type)}</p>
+            <p><strong>Tipo:</strong> {normalizeOrderType(viewingOrder.business || viewingOrder.order_type)}</p>
             <p><strong>Estado:</strong> {viewingOrder.status}</p>
             <p><strong>Descripción:</strong> {viewingOrder.description || "Sin descripción"}</p>
             <p><strong>Medidas:</strong> {viewingOrder.width ?? "—"} × {viewingOrder.height ?? "—"} · <strong>Cantidad:</strong> {viewingOrder.quantity ?? "—"}</p>
