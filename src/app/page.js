@@ -73,9 +73,9 @@ const initialStats = [
   },
 ];
 
-function DeliveriesPanel() {
+function DeliveriesPanel({ initialFilter = "Terminado" }) {
   const [deliveries, setDeliveries] = useState([]);
-  const [filterStatus, setFilterStatus] = useState("Terminado");
+  const [filterStatus, setFilterStatus] = useState(initialFilter);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -536,6 +536,7 @@ export default function Home() {
   const [active, setActive] = useState("inicio");
   const [menuOpen, setMenuOpen] = useState(false);
   const [orderStatusFilter, setOrderStatusFilter] = useState("Todos");
+  const [deliveriesFilter, setDeliveriesFilter] = useState("Terminado");
 
   const [stats, setStats] = useState(initialStats);
   const [recentOrders, setRecentOrders] = useState([]);
@@ -543,6 +544,14 @@ export default function Home() {
   const [dashboardError, setDashboardError] = useState("");
 
   function openOrdersWithFilter(filter) {
+    if (filter === "Entregado") {
+      // Los entregados ya no se listan en Pedidos: viven en Entregas > Entregados
+      setDeliveriesFilter("Entregado");
+      setActive("entregas");
+      setMenuOpen(false);
+      return;
+    }
+
     setOrderStatusFilter(filter);
     setActive("pedidos");
     setMenuOpen(false);
@@ -662,6 +671,7 @@ export default function Home() {
               key={item.id}
               className={`nav-item ${active === item.id ? "active" : ""}`}
               onClick={() => {
+                setDeliveriesFilter("Terminado");
                 setActive(item.id);
                 setMenuOpen(false);
 
@@ -833,7 +843,8 @@ export default function Home() {
                         if (item.id === "pedidos") {
                           setOrderStatusFilter("Todos");
                         }
-                        setActive(item.id);
+                        setDeliveriesFilter("Terminado");
+                setActive(item.id);
                       }}
                     >
                       <span>{item.icon}</span>
@@ -902,7 +913,7 @@ export default function Home() {
             <CustomersModule />
           </div>
         ) : (
-          <DeliveriesPanel />
+          <DeliveriesPanel initialFilter={deliveriesFilter} />
         )}
       </section>
     </main>
