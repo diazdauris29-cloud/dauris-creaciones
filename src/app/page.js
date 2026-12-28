@@ -117,15 +117,19 @@ function DeliveriesPanel() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase
-        .from("orders")
-        .delete()
-        .eq("id", order.id);
+      const { data, error } = await supabase.rpc(
+        "deliver_and_archive_order",
+        { p_order_id: order.id }
+      );
 
       if (error) throw error;
 
+      if (data && data.success === false) {
+        throw new Error(data.message || "No se pudo completar la entrega.");
+      }
+
       setMessage(
-        `Pedido entregado y eliminado de Pedidos (${order.order_type || "Trabajo"} - ${order.customer_name || "Cliente"}).`
+        `Pedido entregado (${order.order_type || "Trabajo"} - ${order.customer_name || "Cliente"}). Lo encontrarás en Entregados.`
       );
       await loadDeliveries();
     } catch (err) {
