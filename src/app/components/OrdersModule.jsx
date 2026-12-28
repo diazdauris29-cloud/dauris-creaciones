@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -110,6 +110,7 @@ export default function OrdersModule({
           .from("orders")
           .select("*")
           .in("order_type", ORDER_TYPES)
+          .neq("status", "Entregado")
           .order("created_at", { ascending: false })
       ]);
 
@@ -1172,7 +1173,6 @@ export default function OrdersModule({
             <option value="Pendientes" style={{ backgroundColor: "#0b1220", color: "#f8fafc" }}>Pendientes</option>
             <option value="En producción" style={{ backgroundColor: "#0b1220", color: "#f8fafc" }}>En producción</option>
             <option value="Terminado" style={{ backgroundColor: "#0b1220", color: "#f8fafc" }}>Terminado</option>
-            <option value="Entregado" style={{ backgroundColor: "#0b1220", color: "#f8fafc" }}>Entregado</option>
             <option value="Cancelado" style={{ backgroundColor: "#0b1220", color: "#f8fafc" }}>Cancelado</option>
           </select>
 
