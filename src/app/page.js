@@ -83,6 +83,12 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
   const [viewingPhotos, setViewingPhotos] = useState([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [lightboxPhotos, setLightboxPhotos] = useState([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleteDialog, setDeleteDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
   const [message, setMessage] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -164,6 +170,133 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
     setDetailError("");
   }
 
+  function openPhotoViewer(photoList, index) {
+    const availablePhotos = photoList.filter((photo) => photo.url);
+    const selectedPhoto = photoList[index];
+    if (!availablePhotos.length) return;
+
+    const selectedIndex = availablePhotos.findIndex(
+      (photo) => photo.id === selectedPhoto?.id
+    );
+
+    setLightboxPhotos(availablePhotos);
+    setLightboxIndex(selectedIndex >= 0 ? selectedIndex : 0);
+  }
+
+  function closePhotoViewer() {
+    setLightboxPhotos([]);
+    setLightboxIndex(0);
+  }
+
+  function toggleSelected(id) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function toggleAllVisible(visibleIds) {
+    setSelectedIds((prev) => {
+      const allSelected =
+        visibleIds.length > 0 && visibleIds.every((id) => prev.includes(id));
+      return allSelected
+        ? prev.filter((id) => !visibleIds.includes(id))
+        : [...new Set([...prev, ...visibleIds])];
+    });
+  }
+
+  function requestDeleteOne(item) {
+    setConfirmText("");
+    setDeleteDialog({ type: "single", ids: [item.id], count: 1, item });
+  }
+
+  function requestDeleteSelected(visibleSelectedIds) {
+    if (visibleSelectedIds.length === 0) {
+      setErrorMsg("Selecciona al menos un pedido entregado.");
+      return;
+    }
+    setConfirmText("");
+    setDeleteDialog({
+      type: "selected",
+      ids: visibleSelectedIds,
+      count: visibleSelectedIds.length,
+    });
+  }
+
+  async function requestDeleteAll() {
+    setErrorMsg("");
+    try {
+      const supabase = createClient();
+      const { count, error } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "Entregado");
+
+      if (error) throw error;
+
+      if (!count) {
+        setErrorMsg("No hay pedidos entregados para eliminar.");
+        return;
+      }
+
+      setConfirmText("");
+      setDeleteDialog({ type: "all", ids: [], count });
+    } catch (err) {
+      setErrorMsg(err.message || "No se pudo preparar la eliminación.");
+    }
+  }
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setDeleteDialog(null);
+    setConfirmText("");
+  }
+
+  async function confirmDelete() {
+    if (!deleteDialog || deleting) return;
+
+    if (deleteDialog.type === "all" && confirmText.trim().toUpperCase() !== "ELIMINAR") {
+      return;
+    }
+
+    setDeleting(true);
+    setMessage("");
+    setErrorMsg("");
+
+    try {
+      const supabase = createClient();
+
+      // Seguridad: solo se pueden borrar pedidos con estado Entregado
+      let query = supabase.from("orders").delete().eq("status", "Entregado");
+
+      if (deleteDialog.type !== "all") {
+        query = query.in("id", deleteDialog.ids);
+      }
+
+      const { data, error } = await query.select("id");
+
+      if (error) throw error;
+
+      const deletedIds = (data || []).map((row) => row.id);
+
+      setSelectedIds((prev) =>
+        deleteDialog.type === "all" ? [] : prev.filter((id) => !deletedIds.includes(id))
+      );
+      setDeleteDialog(null);
+      setConfirmText("");
+      setMessage(
+        deletedIds.length === 1
+          ? "1 pedido eliminado del historial de entregados."
+          : `${deletedIds.length} pedidos eliminados del historial de entregados.`
+      );
+
+      await loadDeliveries();
+    } catch (err) {
+      setErrorMsg(err.message || "No se pudo eliminar del historial.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function formatMoney(value) {
     return Number(value || 0).toLocaleString("en-US", {
       minimumFractionDigits: 2,
@@ -238,7 +371,10 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
         >
           <select
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(e) => {
+              setFilterStatus(e.target.value);
+              setSelectedIds([]);
+            }}
             aria-label="Filtrar entregas"
             style={{
               backgroundColor: "#0b1220",
@@ -286,6 +422,83 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
           />
         </div>
 
+        {filterStatus === "Entregado" && !loading && (
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              flexWrap: "wrap",
+              alignItems: "center",
+              marginBottom: "14px",
+            }}
+          >
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "9px",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={
+                  filtered.length > 0 &&
+                  filtered.every((item) => selectedIds.includes(item.id))
+                }
+                onChange={() => toggleAllVisible(filtered.map((item) => item.id))}
+              />
+              <span>Seleccionar todos ({filtered.length})</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() =>
+                requestDeleteSelected(
+                  filtered
+                    .map((item) => item.id)
+                    .filter((id) => selectedIds.includes(id))
+                )
+              }
+              disabled={
+                deleting ||
+                !filtered.some((item) => selectedIds.includes(item.id))
+              }
+              style={{
+                padding: "10px 14px",
+                borderRadius: "10px",
+                border: "1px solid rgba(255,90,90,0.35)",
+                background: "rgba(255,70,70,0.12)",
+                color: "#ff8b8b",
+                cursor: deleting ? "wait" : "pointer",
+                opacity: filtered.some((item) => selectedIds.includes(item.id))
+                  ? 1
+                  : 0.5,
+              }}
+            >
+              {`Eliminar seleccionados (${
+                filtered.filter((item) => selectedIds.includes(item.id)).length
+              })`}
+            </button>
+
+            <button
+              type="button"
+              onClick={requestDeleteAll}
+              disabled={deleting}
+              style={{
+                padding: "10px 14px",
+                borderRadius: "10px",
+                border: "1px solid rgba(255,90,90,0.35)",
+                background: "rgba(255,70,70,0.12)",
+                color: "#ff8b8b",
+                cursor: deleting ? "wait" : "pointer",
+              }}
+            >
+              Eliminar todo el historial
+            </button>
+          </div>
+        )}
+
         {message && (
           <div className="module-notice" style={{ marginBottom: "12px" }}>
             {message}
@@ -331,7 +544,16 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
                     border: "1px solid rgba(148, 163, 184, 0.18)",
                   }}
                 >
-                  <div>
+                  {filterStatus === "Entregado" && item.status === "Entregado" && (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(item.id)}
+                      onChange={() => toggleSelected(item.id)}
+                      aria-label="Seleccionar pedido"
+                    />
+                  )}
+
+                  <div style={{ flex: 1, minWidth: "180px" }}>
                     <strong>
                       {item.order_type || "Trabajo"} —{" "}
                       {item.customer_name || "Cliente"}
@@ -366,6 +588,26 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
                     >
                       Ver
                     </button>
+
+                    {filterStatus === "Entregado" && item.status === "Entregado" && (
+                      <button
+                        type="button"
+                        onClick={() => requestDeleteOne(item)}
+                        disabled={deleting}
+                        style={{
+                          minHeight: "40px",
+                          padding: "8px 16px",
+                          borderRadius: "10px",
+                          border: "1px solid rgba(255,90,90,0.3)",
+                          background: "rgba(255,70,70,0.10)",
+                          color: "#ff8b8b",
+                          fontWeight: 700,
+                          cursor: deleting ? "wait" : "pointer",
+                        }}
+                      >
+                        Eliminar
+                      </button>
+                    )}
 
                     {item.status !== "Entregado" && (
                       <button
@@ -490,19 +732,20 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
                     marginTop: "10px",
                   }}
                 >
-                  {viewingPhotos.map((photo) =>
+                  {viewingPhotos.map((photo, idx) =>
                     photo.url ? (
-                      <a
+                      <button
                         key={photo.id}
-                        href={photo.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        type="button"
+                        onClick={() => openPhotoViewer(viewingPhotos, idx)}
                         style={{
+                          padding: 0,
                           border: "1px solid rgba(148,163,184,0.3)",
                           borderRadius: "8px",
                           overflow: "hidden",
                           background: "#090d16",
                           display: "block",
+                          cursor: "pointer",
                         }}
                       >
                         <img
@@ -515,7 +758,7 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
                             display: "block",
                           }}
                         />
-                      </a>
+                      </button>
                     ) : null
                   )}
                 </div>
@@ -525,6 +768,256 @@ function DeliveriesPanel({ initialFilter = "Terminado" }) {
                 <p style={{ color: "#94a3b8" }}>Este pedido no tiene fotografías.</p>
               )
             )}
+          </div>
+        </div>
+      )}
+
+      {lightboxPhotos.length > 0 && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10001,
+            background: "rgba(0,0,0,0.85)",
+            backdropFilter: "blur(8px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "14px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "820px",
+              maxHeight: "92vh",
+              overflowY: "auto",
+              background: "#111827",
+              color: "#f8fafc",
+              border: "1px solid rgba(148,163,184,0.25)",
+              borderRadius: "18px",
+              padding: "22px",
+              boxShadow: "0 25px 80px rgba(0,0,0,0.55)",
+              textAlign: "center",
+            }}
+          >
+            <img
+              src={lightboxPhotos[lightboxIndex]?.url}
+              alt={lightboxPhotos[lightboxIndex]?.description || "Vista previa"}
+              style={{
+                maxWidth: "100%",
+                maxHeight: "72vh",
+                objectFit: "contain",
+                borderRadius: "10px",
+              }}
+            />
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                gap: "10px",
+                marginTop: "14px",
+                flexWrap: "wrap",
+              }}
+            >
+              {lightboxPhotos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex(
+                        (i) => (i - 1 + lightboxPhotos.length) % lightboxPhotos.length
+                      )
+                    }
+                    style={{
+                      minHeight: "44px",
+                      border: "1px solid rgba(148,163,184,0.3)",
+                      borderRadius: "10px",
+                      padding: "10px 16px",
+                      cursor: "pointer",
+                      fontWeight: 700,
+                      background: "#1e293b",
+                      color: "#fff",
+                    }}
+                  >
+                    ← Anterior
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex((i) => (i + 1) % lightboxPhotos.length)
+                    }
+                    style={{
+                      minHeight: "44px",
+                      border: "1px solid rgba(148,163,184,0.3)",
+                      borderRadius: "10px",
+                      padding: "10px 16px",
+                      cursor: "pointer",
+                      fontWeight: 700,
+                      background: "#1e293b",
+                      color: "#fff",
+                    }}
+                  >
+                    Siguiente →
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={closePhotoViewer}
+                style={{
+                  minHeight: "44px",
+                  border: "1px solid rgba(148,163,184,0.3)",
+                  borderRadius: "10px",
+                  padding: "10px 16px",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  background: "#dc2626",
+                  color: "#fff",
+                }}
+              >
+                Cerrar visor ✕
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteDialog && (
+        <div
+          onClick={closeDeleteDialog}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10002,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            background: "rgba(0,0,0,0.78)",
+            backdropFilter: "blur(9px)",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-history-title"
+            style={{
+              width: "100%",
+              maxWidth: "440px",
+              padding: "25px",
+              borderRadius: "19px",
+              border: "1px solid rgba(255,255,255,0.12)",
+              background: "#111827",
+              boxShadow: "0 25px 80px rgba(0,0,0,0.55)",
+              color: "#fff",
+            }}
+          >
+            <div
+              style={{
+                width: "45px",
+                height: "45px",
+                display: "grid",
+                placeItems: "center",
+                borderRadius: "13px",
+                marginBottom: "16px",
+                background: "rgba(255,70,70,0.13)",
+                color: "#ff8585",
+                fontSize: "22px",
+              }}
+            >
+              !
+            </div>
+
+            <h3 id="delete-history-title" style={{ margin: "0 0 12px", fontSize: "19px" }}>
+              Confirmar eliminación
+            </h3>
+
+            <p style={{ color: "#c4cad5", lineHeight: 1.65 }}>
+              {deleteDialog.type === "single"
+                ? `¿Deseas eliminar del historial el pedido de ${
+                    deleteDialog.item?.order_type || "Trabajo"
+                  } — ${deleteDialog.item?.customer_name || "Cliente"}?`
+                : deleteDialog.type === "selected"
+                  ? `Vas a eliminar ${deleteDialog.count} pedido(s) entregado(s) del historial.`
+                  : `Vas a eliminar TODO el historial de entregados: ${deleteDialog.count} pedido(s).`}
+            </p>
+
+            <p style={{ color: "#9ca8bb", fontSize: "13px", lineHeight: 1.6 }}>
+              Esta acción no se puede deshacer. Solo se eliminan pedidos con
+              estado Entregado, junto con sus pagos y registros de fotos. Los
+              pedidos activos, los cancelados y los clientes no se tocan.
+            </p>
+
+            {deleteDialog.type === "all" && (
+              <div style={{ marginTop: "14px" }}>
+                <label style={{ color: "#c4cad5", fontSize: "13px" }}>
+                  Para confirmar, escribe <strong>ELIMINAR</strong>:
+                </label>
+                <input
+                  type="text"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  autoComplete="off"
+                  style={{
+                    width: "100%",
+                    marginTop: "6px",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(255,255,255,0.2)",
+                    background: "#0b1220",
+                    color: "#f8fafc",
+                  }}
+                />
+              </div>
+            )}
+
+            <div style={{ display: "flex", gap: "10px", marginTop: "23px" }}>
+              <button
+                type="button"
+                onClick={closeDeleteDialog}
+                disabled={deleting}
+                style={{
+                  flex: 1,
+                  padding: "12px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                  background: "rgba(255,255,255,0.06)",
+                  color: "#e5e7eb",
+                  cursor: "pointer",
+                }}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={
+                  deleting ||
+                  (deleteDialog.type === "all" &&
+                    confirmText.trim().toUpperCase() !== "ELIMINAR")
+                }
+                style={{
+                  flex: 1,
+                  padding: "12px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(255,90,90,0.4)",
+                  background: "rgba(220,55,55,0.22)",
+                  color: "#ff9999",
+                  fontWeight: 600,
+                  cursor: deleting ? "wait" : "pointer",
+                  opacity:
+                    deleteDialog.type === "all" &&
+                    confirmText.trim().toUpperCase() !== "ELIMINAR"
+                      ? 0.5
+                      : 1,
+                }}
+              >
+                {deleting ? "Procesando..." : "Confirmar"}
+              </button>
+            </div>
           </div>
         </div>
       )}
