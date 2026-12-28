@@ -79,6 +79,10 @@ function DeliveriesPanel() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [viewingPhotos, setViewingPhotos] = useState([]);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailError, setDetailError] = useState("");
   const [message, setMessage] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -109,6 +113,69 @@ function DeliveriesPanel() {
   useEffect(() => {
     loadDeliveries();
   }, []);
+
+  async function openDetails(item) {
+    setViewing(item);
+    setViewingPhotos([]);
+    setDetailError("");
+    setLoadingDetails(true);
+
+    try {
+      const supabase = createClient();
+
+      const { data: full, error: orderError } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("id", item.id)
+        .single();
+
+      if (orderError) throw orderError;
+      setViewing(full);
+
+      const { data: photoRows, error: photoError } = await supabase
+        .from("order_photos")
+        .select("id,storage_path,description,created_at")
+        .eq("order_id", item.id)
+        .order("created_at", { ascending: true });
+
+      if (photoError) throw photoError;
+
+      const withUrls = await Promise.all(
+        (photoRows || []).map(async (photo) => {
+          const { data: signed } = await supabase.storage
+            .from("pedido-fotos")
+            .createSignedUrl(photo.storage_path, 3600);
+
+          return { ...photo, url: signed?.signedUrl || null };
+        })
+      );
+
+      setViewingPhotos(withUrls);
+    } catch (err) {
+      setDetailError(err.message || "No se pudieron cargar los detalles.");
+    } finally {
+      setLoadingDetails(false);
+    }
+  }
+
+  function closeDetails() {
+    setViewing(null);
+    setViewingPhotos([]);
+    setDetailError("");
+  }
+
+  function formatMoney(value) {
+    return Number(value || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "—";
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-DO");
+  }
 
   async function handleMarkDelivered(order) {
     setBusyId(order.id);
@@ -282,22 +349,185 @@ function DeliveriesPanel() {
                     </div>
                   </div>
 
-                  {item.status !== "Entregado" && (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <button
                       type="button"
-                      className="primary-button"
-                      disabled={busyId === item.id}
-                      onClick={() => handleMarkDelivered(item)}
+                      onClick={() => openDetails(item)}
+                      style={{
+                        minHeight: "40px",
+                        padding: "8px 16px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(148,163,184,0.3)",
+                        background: "#1e293b",
+                        color: "#f8fafc",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
                     >
-                      {busyId === item.id ? "Guardando..." : "Marcar Entregado"}
+                      Ver
                     </button>
-                  )}
+
+                    {item.status !== "Entregado" && (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        disabled={busyId === item.id}
+                        onClick={() => handleMarkDelivered(item)}
+                      >
+                        {busyId === item.id ? "Guardando..." : "Marcar Entregado"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </section>
+
+      {viewing && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            background: "rgba(0,0,0,0.78)",
+            backdropFilter: "blur(8px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "14px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "760px",
+              maxHeight: "92vh",
+              overflowY: "auto",
+              background: "#111827",
+              color: "#f8fafc",
+              border: "1px solid rgba(148,163,184,0.25)",
+              borderRadius: "18px",
+              padding: "22px",
+              boxShadow: "0 25px 80px rgba(0,0,0,0.55)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "14px",
+              }}
+            >
+              <h3 style={{ margin: 0 }}>
+                Detalle del pedido
+                {viewing.order_number ? ` #${viewing.order_number}` : ""}
+              </h3>
+              <button
+                type="button"
+                onClick={closeDetails}
+                style={{
+                  minHeight: "44px",
+                  border: "1px solid rgba(148,163,184,0.3)",
+                  borderRadius: "10px",
+                  padding: "10px 16px",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  background: "#1e293b",
+                  color: "#fff",
+                }}
+              >
+                Cerrar ✕
+              </button>
+            </div>
+
+            <p><strong>Cliente:</strong> {viewing.customer_name || "No disponible"}</p>
+            <p><strong>Tipo:</strong> {viewing.order_type || "—"}</p>
+            <p><strong>Estado:</strong> {viewing.status}</p>
+            <p><strong>Descripción:</strong> {viewing.description || "Sin descripción"}</p>
+            <p>
+              <strong>Medidas:</strong> {viewing.width ?? "—"} × {viewing.height ?? "—"} ·{" "}
+              <strong>Cantidad:</strong> {viewing.quantity ?? "—"}
+            </p>
+            <p>
+              <strong>Precio:</strong> RD$ {formatMoney(viewing.price)} ·{" "}
+              <strong>Adelanto:</strong> RD$ {formatMoney(viewing.deposit)} ·{" "}
+              <strong>Balance:</strong> RD${" "}
+              {formatMoney(
+                Math.max(0, Number(viewing.price || 0) - Number(viewing.deposit || 0))
+              )}
+            </p>
+            <p>
+              <strong>Entrega:</strong> {viewing.delivery_method || "Retiro en local"} ·{" "}
+              {viewing.delivery_date || "Sin fecha"}
+            </p>
+            <p><strong>Pedido registrado:</strong> {formatDateTime(viewing.created_at)}</p>
+            <p>
+              <strong>
+                {viewing.status === "Entregado"
+                  ? "Entregado / última actualización:"
+                  : "Última actualización:"}
+              </strong>{" "}
+              {formatDateTime(viewing.updated_at)}
+            </p>
+
+            {detailError && (
+              <p style={{ color: "#fca5a5" }}>Error: {detailError}</p>
+            )}
+
+            {loadingDetails ? (
+              <p style={{ color: "#94a3b8" }}>Cargando detalles y fotografías...</p>
+            ) : viewingPhotos.length > 0 ? (
+              <div>
+                <strong>Fotografías de referencia</strong>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+                    gap: "10px",
+                    marginTop: "10px",
+                  }}
+                >
+                  {viewingPhotos.map((photo) =>
+                    photo.url ? (
+                      <a
+                        key={photo.id}
+                        href={photo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          border: "1px solid rgba(148,163,184,0.3)",
+                          borderRadius: "8px",
+                          overflow: "hidden",
+                          background: "#090d16",
+                          display: "block",
+                        }}
+                      >
+                        <img
+                          src={photo.url}
+                          alt={photo.description || "Foto"}
+                          style={{
+                            width: "100%",
+                            height: "100px",
+                            objectFit: "cover",
+                            display: "block",
+                          }}
+                        />
+                      </a>
+                    ) : null
+                  )}
+                </div>
+              </div>
+            ) : (
+              !detailError && (
+                <p style={{ color: "#94a3b8" }}>Este pedido no tiene fotografías.</p>
+              )
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
