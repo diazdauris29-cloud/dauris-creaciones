@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 const STATUS_OPTIONS = [
@@ -56,8 +56,90 @@ export default function FramesModule() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [photoViewerIndex, setPhotoViewerIndex] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const hasLoadedRef = useRef(false);
 
+  function sortFrames(list) {
+    return list.sort((a, b) => {
+      const aCanceled = a.status === "Cancelado" ? 1 : 0;
+      const bCanceled = b.status === "Cancelado" ? 1 : 0;
+      if (aCanceled !== bCanceled) return aCanceled - bCanceled;
+
+      if (a.order_type !== b.order_type) {
+        return a.order_type.localeCompare(b.order_type);
+      }
+
+      if ((a.turn_number || 0) !== (b.turn_number || 0)) {
+        return (a.turn_number || 0) - (b.turn_number || 0);
+      }
+
+      return new Date(a.created_at) - new Date(b.created_at);
+    });
+  }
+
+  // Carga rapida: turnos + pedido + cliente en UNA sola consulta.
+  // Si por cualquier motivo falla, usa el metodo anterior (3 consultas seguidas).
   async function loadFrames() {
+    if (!hasLoadedRef.current) setLoading(true);
+    setError("");
+
+    try {
+      const { data: rows, error: fastError } = await supabase
+        .from("frame_queue")
+        .select(`
+          id, turn_number, order_id, status, created_at, order_type,
+          orders (
+            id, order_number, description, width, height, quantity,
+            order_type, customer_id, customer_name, price, deposit, status,
+            delivery_method, delivery_date, created_at,
+            customers ( id, name, phone, address, notes )
+          )
+        `)
+        .in("order_type", ["Sneakers", "Tufting"])
+        .order("order_type", { ascending: true })
+        .order("turn_number", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (fastError) throw fastError;
+
+      const enriched = sortFrames(
+        (rows || []).map(row => {
+          const { orders: embedded, ...frame } = row;
+          const orderRow = Array.isArray(embedded) ? embedded[0] : embedded;
+          const { customers: customerRow, ...order } = orderRow || {};
+          const customer = Array.isArray(customerRow) ? customerRow[0] : customerRow;
+          const effectiveStatus = normalizeStatus(orderRow?.status || frame.status);
+
+          return {
+            ...frame,
+            order_type: frame.order_type || orderRow?.order_type || "Sneakers",
+            status: effectiveStatus,
+            orders: orderRow
+              ? {
+                  ...order,
+                  status: effectiveStatus,
+                  customers: customer || null
+                }
+              : null
+          };
+        })
+      );
+
+      setFrames(enriched);
+
+      setSelectedFrame(current => {
+        if (!current) return current;
+        return enriched.find(item => item.id === current.id) || null;
+      });
+
+      hasLoadedRef.current = true;
+      setLoading(false);
+    } catch {
+      await loadFramesSequential();
+      hasLoadedRef.current = true;
+    }
+  }
+
+  async function loadFramesSequential() {
     setLoading(true);
     setError("");
 
