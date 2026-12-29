@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 const initialForm = {
@@ -88,6 +88,7 @@ export default function OrdersModule({
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
   const [pendingStatusChange, setPendingStatusChange] = useState(null);
+  const hasLoadedRef = useRef(false);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
@@ -97,7 +98,8 @@ export default function OrdersModule({
   }, [initialStatusFilter]);
 
   async function loadData() {
-    setLoading(true);
+    // Solo la primera carga muestra "Cargando": las siguientes se actualizan en silencio
+    if (!hasLoadedRef.current) setLoading(true);
 
     try {
       const [customerResult, orderResult] = await Promise.all([
@@ -126,6 +128,7 @@ export default function OrdersModule({
         setOrders(orderResult.data || []);
       }
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
     }
   }
@@ -370,7 +373,7 @@ export default function OrdersModule({
       throw new Error("No se encontró el pedido o no tienes permiso para modificarlo.");
     }
 
-    await recordOrderHistory({
+    recordOrderHistory({
       order_id: order.id,
       changed_by: null,
       action: "Estado modificado",
@@ -421,9 +424,18 @@ export default function OrdersModule({
     const safeType = normalizeOrderType(order.order_type);
 
     try {
+      // Actualiza la lista al instante; si falla, el bloque catch la restaura
+      setOrders(previous =>
+        newStatus === "Entregado"
+          ? previous.filter(item => item.id !== order.id)
+          : previous.map(item =>
+              item.id === order.id ? { ...item, status: newStatus } : item
+            )
+      );
+
       await saveOrderStatus(order, newStatus);
 
-      await loadData();
+      loadData();
 
       if (newStatus === "Entregado") {
         setViewingOrder(current =>
@@ -672,7 +684,7 @@ export default function OrdersModule({
         );
       }
 
-      await recordOrderHistory({
+      recordOrderHistory({
         order_id: editingOrder.id,
         changed_by: null,
         action: "Pedido modificado",
